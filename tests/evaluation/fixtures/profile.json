@@ -1,0 +1,71 @@
+{
+  "name": "Synthetic Example",
+  "profile_version": "demo-v1",
+  "current_employer": "Example Excluded",
+  "verification_status": "user_reported",
+  "sources": {
+    "demo": "synthetic"
+  },
+  "links": {},
+  "facts": [
+    {
+      "id": "demo-cs",
+      "source": "demo",
+      "text": "Synthetic record for C#",
+      "skills": [
+        "C#"
+      ],
+      "kind": "professional"
+    },
+    {
+      "id": "demo-web",
+      "source": "demo",
+      "text": "Synthetic record for .NET",
+      "skills": [
+        ".NET"
+      ],
+      "kind": "academic"
+    },
+    {
+      "id": "demo-dev",
+      "source": "demo",
+      "text": "Synthetic record for Azure DevOps",
+      "skills": [
+        "Azure DevOps"
+      ],
+      "kind": "internship"
+    },
+    {
+      "id": "demo-ed",
+      "source": "demo",
+      "text": "Synthetic record for computer science",
+      "skills": [
+        "computer science"
+      ],
+      "kind": "education"
+    },
+    {
+      "id": "demo-erp",
+      "source": "demo",
+      "text": "Synthetic record for ERP",
+      "skills": [
+        "ERP"
+      ],
+      "kind": "listed"
+    },
+    {
+      "id": "demo-sql",
+      "source": "demo",
+      "text": "Synthetic record for Q-sql",
+      "skills": [
+        "Q-sql"
+      ],
+      "kind": "unspecified"
+    }
+  ],
+  "unconfirmed": [],
+  "privacy": {
+    "contact_details": "omit",
+    "employment_motivation": "not shared"
+  }
+}

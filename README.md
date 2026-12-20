@@ -1,6 +1,6 @@
 # JobSearchAgent
 
-Phase 3A adds mock-only AI infrastructure alongside offline SQLite job import. The discovery CLI runs without candidate files, API keys or a running server. FastAPI still validates private candidate files on startup. Live discovery, production AI and submissions are disabled.
+Phase 3B adds mock-only posting evaluation and deterministic scoring alongside offline SQLite job import. The discovery CLI runs without candidate files, API keys or a running server. FastAPI still validates private candidate files on startup. Live discovery, production AI and submissions are disabled.
 
 ## Windows PowerShell setup
 
@@ -32,7 +32,7 @@ Restore your private `candidate/profile.json` and `candidate/preferences.json` f
 & $python -m app.main
 ```
 
-Expect revision `0003 (head)`. Startup validates both candidate files without logging their contents. In another PowerShell window, run `Invoke-RestMethod http://127.0.0.1:8000/health`. The JSON response is `{"status":"ok"}`. This checks process liveness only. Use Ctrl+C to stop the server.
+Expect revision `0004 (head)` after upgrading. Startup validates both candidate files without logging their contents. In another PowerShell window, run `Invoke-RestMethod http://127.0.0.1:8000/health`. The JSON response is `{"status":"ok"}`. This checks process liveness only. Use Ctrl+C to stop the server.
 
 ## Offline checks
 
@@ -104,7 +104,7 @@ Lever is selected for permission review only. The HTTP layer only accepts mocked
 
 ## Phase 3A offline AI infrastructure
 
-No paid or live model path exists. Keep `ENABLE_PAID_AI=false`. No API key or OpenAI SDK is required. The FastAPI startup checks are unchanged. Discovery accepts revisions 0002 and 0003. AI audit records require 0003. Run the upgrade in the setup section before using the service.
+No paid or live model path exists. Keep `ENABLE_PAID_AI=false`. No API key or OpenAI SDK is required. The FastAPI startup checks are unchanged. Discovery accepts revisions 0002 through 0004. AI audit records require at least 0003. Evaluation persistence requires 0004. Run the upgrade in the setup section before using the service.
 
 ```powershell
 $python = ".\.venv\Scripts\python.exe"
@@ -130,3 +130,63 @@ The SQLite `agent_runs` table records an attempt per row, with a common run ID. 
 - SQLite `BEGIN IMMEDIATE` serializes the spending check and reservation. The maximum uses both token bounds and the higher applicable input rate. Each retry needs a fresh reservation. A maximum of three attempts is supported with injected backoff. The mock can simulate timeouts. Future transports must enforce timeouts internally because elapsed-time checks cannot stop a blocking call.
 - For a month, sum settled accounted amounts and the estimates of reserved and held attempts. Known usage is charged even for invalid output or refusal. Missing or invalid usage keeps a hold. A failed settlement leaves the committed reservation in place. Review held, interrupted and overrun records manually. No automatic expiry or manual write interface is provided. Historical charges remain intact on cache hits.
 - Local estimates cannot guarantee provider billing limits. Production requires reliable input bounds, approved prices and currency conversion, appropriate provider controls and separate authorization. See [OpenAI production decision record](docs/phase-3a-openai-v1.md).
+
+## Phase 3B | Simulated Posting Decoder
+
+This CLI uses the central offline AI service and a deterministic, rule-based mock. **Every result is a simulation.** Do not count mock scores in real application recommendations or analytics. No applications, documents or external requests are created. No model or discovery API key is needed. The evaluation commands do not need FastAPI.
+
+### Repeatable demo
+
+Run in a **fresh PowerShell window** from the repository root. The overrides below direct the CLI to a new ignored SQLite file and synthetic configuration. Close the window to discard the overrides before resuming other work. Do not put real candidate files under tests.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+$fx = "tests/evaluation/fixtures"
+$env:DATABASE_URL = "sqlite:///./data/demo-$([guid]::NewGuid().ToString('N')).sqlite3"
+$env:CANDIDATE_PROFILE_PATH = "$fx/profile.json"
+$env:CANDIDATE_PREFERENCES_PATH = "$fx/preferences.json"
+& $python -m alembic upgrade head
+& $python -m alembic current
+& $python -m app.discovery.cli import-json --file "$fx/job.json"
+& $python -m app.evaluation.cli evaluate --job-id 1 --dry-run
+& $python -m app.evaluation.cli evaluate --job-id 1
+& $python -m app.evaluation.cli evaluate --job-id 1
+& $python -m app.discovery.cli import-json --file "$fx/changed.json"
+& $python -m app.evaluation.cli evaluate --job-id 1
+& $python -m app.evaluation.cli show --job-id 1
+& $python -m app.evaluation.cli list --limit 20
+```
+
+The first import creates job 1. Dry-run only loads configuration and checks the prefilter. It neither invokes a provider nor writes an evaluation. The first full evaluation records one run. Replaying it returns the same evaluation ID and run ID with `reused=true`. The second import changes the requirements under the same URL. The next evaluation gets a new ID. Expect two history records. Check the newest stored simulation with `show`, which does not recompute stale records. The summaries deliberately omit raw evidence, company names, excerpts, fact IDs and candidate details.
+
+Exit 0 indicates a completed operation including a recorded exclusion. Exit 1 means a failed or invalid evaluation. Exit 2 indicates an argument, configuration, lookup or storage problem. For an existing local database, back it up and run `& $python -m alembic upgrade head` before evaluating. The synthetic benchmark suite runs with `& $python -m pytest tests/evaluation -q`.
+
+### Candidate context and evidence
+
+- The profile optionally accepts `current_employer` for local exact comparison after case folding, Unicode and whitespace normalization. With exclusion enabled and no value, verification is required. Never infer an employer from free-form history.
+- A fact may have ISO `start_date` and `end_date` values and a `kind` of `professional`, `internship`, `academic`, `education`, `listed`, `explicit_gap` or `unspecified` (default). Use explicit gaps only for confirmed negative evidence. No dates, tenure, degrees, eligibility or professional registration are inferred.
+- The task includes at most 24 matching facts, each projected to its stable ID, relevant skills from a controlled vocabulary, context kind and supplied dates. It includes configured language proficiency and selected posting fields. Task data is limited to 32 KiB of serialized UTF-8. The original source is retained locally. No raw profile prose, contact fields or private employment reasons enter the prompt. The mock cannot find skills described only in prose. Only supply non-sensitive fact IDs and language labels.
+- A direct match means matching reported tags, never proof of proficiency. Internships and education remain distinct. The mock recognizes C# and Java as potentially transferable. Azure DevOps does not establish Azure cloud expertise. Q-sql does not establish a dialect. Missing evidence leaves a qualification unconfirmed.
+- Every cited fact must exist and be in the request. Excerpts must be exact, case-sensitive substrings of title or description after NFC normalization, line-ending normalization and whitespace collapse. Inferred needs require a separate inference label and excerpt. These checks cannot establish truth, meaning, negation or completeness. Review the original posting and evidence. The line-oriented mock may miss unlabeled requirements and rejects lines longer than 480 characters. Detailed evidence in the private database can be sensitive.
+
+### Prefilter and rubric fit-1
+
+Exclude an exact current-employer match when configured or a confirmed annual CAD base maximum strictly below the private target. Exclusions have no score or agent run. For imported metadata, use `salary_period: "annual_base"` only when the employer explicitly identifies annual base pay. The other recognized labels are `annual base`, `base salary per year` and `base annuelle`. An ordinary annual period also requires a clearly labelled base-pay line with matching minimum and maximum. Unlabelled amounts, bonus or total compensation, foreign currencies and hourly figures are never converted to a guaranteed annual base.
+
+| Dimension | Weight | Mock or deterministic anchors |
+|---|---:|---|
+| Technical | 25% | Floor of the mean across recognized skill matches. Direct 100, transferable 70, unconfirmed 50, explicit gap 0 |
+| Experience | 20% | Relevant professional skill signal 90, internship 70, otherwise 50. No duration inferred |
+| Compensation | 20% | Confirmed minimum at target or higher 100, overlap or unknown 50. Overlap needs clarification |
+| Stability | 15% | Preferred type 100, other known type 60, disfavoured contract 25, unknown 50. Full time alone is unknown |
+| Growth | 10% | Recognized mentoring or training-budget signal 80, otherwise 50 |
+| Location | 5% | Recognized region 100, otherwise 50. Remote access from Québec is never assumed |
+| Language | 5% | Supported reported locale 100, unknown 50. This does not verify required fluency |
+
+The weighted sum divided by 100 yields a heuristic score. From 80 the band is high priority, from 65 manual review, from 50 low priority and below 50 archive. A confirmed unmet mandatory requirement blocks. Unconfirmed mandatory requirements, material review flags, source conflicts and eligibility uncertainties prevent automatic high priority. Missing salary alone stays neutral. Age, clearance, work authorization and professional registration always require human verification. No score changes application state or predicts hiring probability.
+
+### Persistence and benchmarking
+
+Migration 0004 extends `evaluations` with nullable provenance fields and a unique identity for validated or excluded results. The identity hashes mock mode, job ID and content, selected facts and profile version, relevant preferences, filter results, prompt, model configuration, output contract, weights and rubric version. For compatibility the original `candidate_hash` is a combined context hash. Separate `fact_hash` and `preference_hash` preserve the components. Observation times do not affect identity. Failures retain a run link and no reusable key. A rubric change currently reruns the mock to keep a single validation path. Replaying unchanged input performs no new model call. There is no guarantee against simultaneous duplicate computation before the unique insert.
+
+[Benchmark fixtures](tests/evaluation/fixtures/benchmark.json) include 12 synthetic cases in French, English and both languages. Each includes expected interpretation, required posting evidence and unacceptable claims. For a separately approved production benchmark, run only these fixtures with synthetic facts. Compare requirement recall, evidence validity, false eligibility claims, bilingual consistency, deterministic score agreement, latency and usage cost. Review qualitative meaning rather than exact phrasing. Do not run a live benchmark without separate authorization.

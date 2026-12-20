@@ -13,7 +13,7 @@ from .schemas import RawJobPosting
 
 
 def check_schema(conn):
-    if conn.scalar(text("SELECT version_num FROM alembic_version")) not in {"0002", "0003"}:
+    if conn.scalar(text("SELECT version_num FROM alembic_version")) not in {"0002", "0003", "0004"}:
         raise SQLAlchemyError("Migration required")
     conn.commit()
 

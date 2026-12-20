@@ -18,6 +18,10 @@ class Fact(Record):
     source: Text
     text: Text
     skills: list[Text]
+    kind: Literal["professional", "internship", "academic", "education",
+                  "listed", "explicit_gap", "unspecified"] = "unspecified"
+    start_date: date | None = None
+    end_date: date | None = None
 
 
 class Privacy(Record):
@@ -28,6 +32,7 @@ class Privacy(Record):
 class Profile(Record):
     name: Text
     profile_version: Text
+    current_employer: Text | None = None
     verification_status: Text
     sources: dict[Text, Text] = Field(min_length=1)
     links: dict[Text, HttpUrl]

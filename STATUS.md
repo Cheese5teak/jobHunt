@@ -1,8 +1,35 @@
-# Status — Phase 3A offline AI infrastructure ready for review
+# Status — Phase 3B mock Posting Decoder ready for review
+
+## Phase 3B · 2026-12-20
+
+The candidate approved Phase 3A and the Phase 3B implementation brief. This milestone implements only offline simulated evaluation. No production AI, paid call, live Lever discovery, application transition, résumé, letter, outreach or Phase 3C work occurred.
+
+### Implementation
+
+- `app/evaluation/prefilter.py` checks the configured employer exclusion, annual CAD base target, work arrangements, location, employment, posting locale, seniority and review signals before provider use. Exclusions record reasons with no score and no provider call. Unknowns and eligibility remain visible for review.
+- `app/agents/posting_decoder.py` builds a deterministic simulation using the existing Phase 3A mock contract, task service, prompt loader and spending ledger. `app/evaluation/schemas.py` and `evidence.py` bound context and require typed evidence. Private candidate JSON and prompts were left unchanged. Optional profile fields allow a current employer and typed, dated facts. If the employer is absent from structured configuration, verify it manually.
+- `scoring.py` implements fit-1 with weights of 25/20/20/15/10/5/5 for technical fit, relevant experience, compensation, stability, growth, location and language. Unknown dimensions start at 50. Bands start at 50, 65 and 80. Mandatory blockers override the score. Review flags prevent high priority. See [README](README.md#prefilter-and-rubric-fit-1) for anchors, assumptions and evidence rules.
+- `repository.py`, `service.py` and `cli.py` support evaluate, prefilter-only dry-run, show and list. Alembic 0004 extends the existing evaluations table. The unique identity covers mock mode, job content, context, preferences, prompt, model, schema and rubric inputs. History is preserved. Unchanged observations reuse prior validated simulations. Failed attempts are never reused. Rubric changes rerun the mock. Discovery remains compatible with 0002–0004.
+
+### Verification and limitations
+
+- On Windows with the existing Python 3.11.9 environment, `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q` passed **115 baseline tests before editing** in 11.26 seconds. `& $python -m alembic current` reported 0003.
+- After implementation, `& $python -m pytest tests/evaluation -q --tb=short --maxfail=4` passed **44 evaluation tests** in 6.29 seconds. This includes an upgrade with populated 0003 jobs, observations, application, agent run and prior evaluation, followed by replay, foreign-key and history checks. The socket guard remained active.
+- The combined post-change command outside the sandbox was declined. The sandbox cannot launch the Store Python 3.11 executable. The candidate chose separate test results and sandboxed checks. There is no combined post-change regression result. The development database remains at **0003**. Upgrade it before using the new evaluation commands. Only disposable databases were migrated.
+- Ran the [PowerShell demo](README.md#repeatable-demo) on an isolated database with synthetic configuration. Verified a bilingual import, dry-run, persisted evaluation, unchanged replay with the original run ID, changed posting, reevaluation, show and list. Read-only inspection confirmed one job, two runs, two evaluations, zero applications and no foreign-key errors. A subsequent adjustment distinguished an explicit junior title from missing seniority in the automated tests.
+- Sandboxed Python 3.13.5 with the virtual environment's site-packages on PYTHONPATH and `-S` ran `-m pip check` with no broken requirements, `-m pip install --disable-pip-version-check --no-index --dry-run -r requirements.lock` with exit 0, and `-m alembic heads` reporting 0004. All 29 pinned versions matched installed metadata. Python 3.11 syntax checks passed. No dependency change. Checked private paths with `git check-ignore`, inspected `git status --short -uall` and ran `git diff --check`. No staging or commits.
+
+### Review stop
+
+Simulation scores must stay outside real-world recommendations and analytics. The mock uses a small bilingual vocabulary and line-based signals. Fact IDs and literal excerpts prove provenance only. They cannot guarantee semantics, coverage, skill depth, eligibility, geography or employer intent. Missing dates and unconfirmed qualifications require human review. A more complete benchmark proposal and [12 synthetic fixtures](tests/evaluation/fixtures/benchmark.json) cover bilingual evidence, unsupported claims, restrictions and instruction injection. No live benchmark was run.
+
+Request candidate review of Phase 3B before any Phase 3C work. Production client, SDK, model, price, currency conversion, paid tests and live Lever access remain separately unapproved.
+
+## Approved Phase 3A offline AI infrastructure
 
 ## Phase 3A · 2026-12-20
 
-The candidate approved the Phase 3A brief. Implementation is complete and awaiting milestone review. The approved Phase 1 foundation and Phase 2 offline discovery remain in place. Lever stays disabled and its permission inquiry remains unsent. No model API was called. No specialized agent, scoring, document generation, outreach or submission was implemented.
+The candidate approved the completed Phase 3A milestone. The approved Phase 1 foundation and Phase 2 offline discovery remain in place. Lever stays disabled and its permission inquiry remains unsent. No model API was called. No specialized agent, scoring, document generation, outreach or submission was implemented.
 
 ### Delivered
 
@@ -27,7 +54,7 @@ The [OpenAI decision record](docs/phase-3a-openai-v1.md) documents the proposed 
 
 Local reservations cannot guarantee provider billing limits. Interrupted and unknown charges need manual review. There is no provider reconciliation API or automatic expiry. Cache reuse is per service instance. Never supply secrets or complete profiles. Synthetic tests do not measure model quality, live latency or actual billing.
 
-**Review stop** — Request candidate review of Phase 3A. Await explicit approval before Phase 3B. Live discovery and paid AI require separate decisions.
+Phase 3A review completed. Live discovery and paid AI require separate decisions.
 
 ## Phase 2B | Lever selected for permission review
 

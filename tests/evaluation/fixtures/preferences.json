@@ -1,0 +1,55 @@
+{
+  "location": {
+    "region": "Greater Montreal",
+    "province": "Québec",
+    "country": "CA"
+  },
+  "compensation": {
+    "currency": "CAD",
+    "target_minimum_base_salary": 80000,
+    "allow_unknown_salary": true
+  },
+  "employment": {
+    "preferred_type": "permanent",
+    "allow_contract": true,
+    "private_reason": "private fixture marker"
+  },
+  "work_arrangements": [
+    "hybrid",
+    "remote",
+    "onsite"
+  ],
+  "languages": {
+    "default": "fr-CA",
+    "supported": [
+      "fr-CA",
+      "en-CA"
+    ],
+    "french_proficiency": "synthetic",
+    "english_proficiency": "synthetic",
+    "generate_bilingual_letters": true
+  },
+  "search": {
+    "urgency": "demo",
+    "weekly_hours": 2,
+    "weekly_application_target": 3,
+    "exclude_current_employer": true,
+    "preferred_experience_years": {
+      "min": 0,
+      "max": 3
+    }
+  },
+  "budget": {
+    "currency": "CAD",
+    "preferred_monthly_cost": 0,
+    "maximum_monthly_cost": 1
+  },
+  "automation": {
+    "auto_discover": false,
+    "auto_evaluate": false,
+    "auto_generate_documents": false,
+    "require_submission_approval": true,
+    "require_outreach_approval": true,
+    "allow_automated_submission": false
+  }
+}

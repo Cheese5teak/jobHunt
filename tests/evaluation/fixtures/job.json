@@ -1,0 +1,14 @@
+{
+  "company_name": "Sample Studio",
+  "title": "Développeur junior / Junior Developer",
+  "language": "bilingual",
+  "description": "C# et .NET requis / C# and .NET required\nResponsabilités: maintenir une API.\nMentorat / Mentorship",
+  "location": "Montreal, Quebec",
+  "employment_type": "permanent",
+  "work_arrangement": "hybrid",
+  "salary_min": 82000,
+  "salary_max": 98000,
+  "salary_currency": "CAD",
+  "salary_period": "annual_base",
+  "original_url": "https://example.invalid/bilingual"
+}
