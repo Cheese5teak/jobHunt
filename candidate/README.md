@@ -1,0 +1,2 @@
+# Private candidate configuration
+profile.json and preferences.json are local-only files populated from the CV and user statements. They are deliberately Git-ignored. Do not copy these into fixtures or public documentation. Share only the minimum necessary facts with any configured AI service. If using a fresh clone, restore these files locally from your private copy. Source CV is not included in this archive; direct contact details omitted. Confirm facts before external use.
