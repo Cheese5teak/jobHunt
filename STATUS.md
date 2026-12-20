@@ -1,4 +1,35 @@
-# Status — Phase 2B | Lever selected for permission review
+# Status — Phase 3A offline AI infrastructure ready for review
+
+## Phase 3A · 2026-12-20
+
+The candidate approved the Phase 3A brief. Implementation is complete and awaiting milestone review. The approved Phase 1 foundation and Phase 2 offline discovery remain in place. Lever stays disabled and its permission inquiry remains unsent. No model API was called. No specialized agent, scoring, document generation, outreach or submission was implemented.
+
+### Delivered
+
+- `app/ai/provider.py`, `schemas.py`, `errors.py` and `mock_provider.py` define the provider interface, structured contracts, typed failures and deterministic fixtures. `service.py` accepts mock execution only. Paid settings and billable providers are rejected.
+- `prompts.py` allowlists all eight agent IDs and composes their unchanged UTF-8 prompts with the shared system file. Untrusted data travels separately. Strict Pydantic validation rejects unexpected fields and incomplete results.
+- `pricing.py`, `budget.py` and `repository.py` implement per-agent model selection, versioned decimal pricing, dated currency conversion, conservative per-attempt reservation and reconciliation. The operational cap is at most CAD 50 per UTC month, subject to lower local settings. Unknown usage keeps a hold. Each retry requires independent funds. All prices used in tests are synthetic.
+- `cache.py` keeps only opted-in, validated outputs in bounded process memory. Fingerprints cover the request context, instructions hash, model configuration, input and schema. No response bodies or prompts are stored in the ledger. Hits create zero-cost metadata and preserve original charges.
+- Alembic `0003` adds only `agent_runs`. Discovery accepts 0002 and 0003. Earlier migrations, prompt files, dependencies, lockfile and private candidate records are unchanged. See [README](README.md) for the offline workflow.
+
+### Verification on Windows with Python 3.11.9
+
+From the repository root using `$python = ".\.venv\Scripts\python.exe"` in PowerShell.
+
+- Baseline `& $python -m pytest -q` passed 73 tests at 0002. The first expanded run exposed duplicate exchange-rate arguments in a test fixture. Corrected the fixture. Final `& $python -m pytest -q` passed **115 tests in 18.73 seconds**. Coverage includes invalid and refused replies, UTF-8 prompts and traversal, model and context changes, secret redaction, rollback, simultaneous reservations, exact limits, UTC rollover, cache writes and retained unknown usage. The existing network guard stayed enabled.
+- Verified `& $python -m alembic upgrade 0002`, `& $python -m alembic upgrade head` and `& $python -m alembic current` on a separate SQLite file. A populated temporary 0002 upgrade preserved discovery jobs, keys and observations. After an integrity-checked backup at `data/before-0003-3b161d19c80e43bd830983410b880665.sqlite3`, the development database was upgraded. Both `& $python -m alembic current` and `& $python -m alembic heads` reported `0003 (head)`. No development database downgrade.
+- `& $python -m pip check` found no broken requirements. `& $python -m pip install --disable-pip-version-check --no-index --dry-run -r requirements.lock` exited 0. A clean installation was not attempted. No SDK dependency added.
+- `git check-ignore candidate/profile.json candidate/preferences.json .env data/jobsearch.sqlite3 data/imports/posting.txt` matched every private path. Reviewed `git status --short -uall` and `git diff --check`. No staging or commits.
+
+### Limits and decisions
+
+The [OpenAI decision record](docs/phase-3a-openai-v1.md) documents the proposed Responses API, Python SDK 3.74.1, model options and official pricing, privacy and retry sources. SDK adoption, model, rates, FX policy, production adapter and any paid request remain unapproved. No API key is needed. Production must independently bound token usage, enforce transport timeouts, account for provider billing categories and separate real spending from simulations.
+
+Local reservations cannot guarantee provider billing limits. Interrupted and unknown charges need manual review. There is no provider reconciliation API or automatic expiry. Cache reuse is per service instance. Never supply secrets or complete profiles. Synthetic tests do not measure model quality, live latency or actual billing.
+
+**Review stop** — Request candidate review of Phase 3A. Await explicit approval before Phase 3B. Live discovery and paid AI require separate decisions.
+
+## Phase 2B | Lever selected for permission review
 
 ## Provider review · 2026-12-20
 
@@ -6,7 +37,7 @@
 
 **No provider is cleared for live ingestion.** The candidate selected Lever on 2026-12-20. No employer board has been selected. Its documentation addresses third-party retrieval of published jobs. Confirm employer-specific authorization, request limits and local retention of complete posting histories before proceeding. Workleap linked to Greenhouse, the only confirmed match among the named employers. Mistplay linked to Lever outside the scored sample. No vacancies were verified.
 
-No production transport, adapter, migration or configuration change was made. No provider collection requests or external writes occurred. The implementation and smoke test require separate approvals. Phase 3 has not started.
+No production transport, adapter, migration or configuration change was made. No provider collection requests or external writes occurred. Lever implementation and a live smoke test require separate approvals.
 
 Research regression check on 2026-12-20 — `.\.venv\Scripts\python.exe -m pytest -q` passed all 73 offline tests in 19.51 seconds. The CAE careers entry and National Bank's linked portal were unavailable through the research tool. Unknown platform assignments remain unscored.
 
@@ -38,7 +69,7 @@ Commands ran from the repository root with `$python = ".\.venv\Scripts\python.ex
 - Fresh upgrades, replay, populated `0001` upgrade, application references, foreign keys and disposable downgrades passed. `& $python -m alembic heads` returned `0002 (head)`. Verified `& $python -m alembic upgrade head` and `& $python -m alembic current` on a disposable database before upgrading the local development database. Both reached `0002 (head)`. The integrity-checked pre-upgrade backup is `data/before-0002-bfae83ffeb4a4b6cb758f6e9cbc43036.sqlite3`. No downgrade or reset of the development database.
 - The disposable CLI smoke test exercised help, JSON dry-run, creation, unchanged replay, changed content update, text replay with metadata and listing. One job remained. A fresh Uvicorn instance on an ephemeral loopback port returned HTTP 200 and `{"status":"ok"}` for GET /health and was stopped.
 - `& $python -m pip check` found no broken requirements. `& $python -m pip install --disable-pip-version-check --no-index --dry-run -r requirements.lock` exited 0. No dependencies or pins changed. Only comments changed in requirements.txt. No fresh installation was attempted.
-- `git check-ignore candidate/profile.json candidate/preferences.json .env data/jobsearch.sqlite3 data/imports/postings.json data/imports/body.txt` matched all paths. Reviewed `git status --short -uall`. The scaffold and project files are still untracked. Nothing was staged or committed.
+- `git check-ignore candidate/profile.json candidate/preferences.json .env data/jobsearch.sqlite3 data/imports/postings.json data/imports/body.txt` matched all paths. Reviewed `git status --short -uall`. The scaffold and project files were untracked at that milestone. Nothing was staged or committed.
 
 ## Reproducing the checks and known limitations
 
@@ -48,7 +79,7 @@ Run the disposable PowerShell example in README. Set `$env:DATABASE_URL = "sqlit
 - HTTP behavior was verified only with generic fixtures. Deadline checks occur between operations and cannot interrupt an arbitrary blocking adapter. The offline milestone did not test live endpoints or provider mappings. See the Phase 2B research above for the subsequent terms review. No external collection occurred.
 - Before adding one provider, obtain candidate selection, prepare the official documentation and permissions record described in README, and present it for approval. A live smoke test requires separate approval. Keep uncertain sources disabled.
 
-## Next steps
+## Outstanding Lever decision
 
 Review the [unsent Lever permission request](docs/lever-permission-request.md). Sending requires approval of the specific message and recipient. Record applicable provider and employer conditions before implementation. Live integration stays disabled.
 

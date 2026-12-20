@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_settings(self):
         if self.enable_paid_ai or self.monthly_budget_cad > self.monthly_hard_limit_cad:
-            raise ValueError("Invalid Phase 1 spending settings")
+            raise ValueError("Invalid spending settings or paid execution disabled")
         self.sqlite_url
         return self
 

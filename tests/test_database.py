@@ -18,7 +18,7 @@ def test_migration_and_constraints(job):
                 assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
             assert set(sa.inspect(conn).get_table_names()) == {
                 "companies", "jobs", "evaluations", "applications", "application_events",
-                "alembic_version", "job_keys", "job_observations",
+                "alembic_version", "agent_runs", "job_keys", "job_observations",
             }
             conn.exec_driver_sql("INSERT INTO companies(name) VALUES ('Sample')")
             insert = sa.text(f"INSERT INTO jobs ({','.join(job)}) VALUES (:{',:'.join(job)})")
