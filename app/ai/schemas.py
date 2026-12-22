@@ -33,11 +33,14 @@ class Usage(Contract):
     output_tokens: int = Field(ge=0, le=100_000_000)
     cached_input_tokens: int | None = Field(default=None, ge=0)
     cache_write_tokens: int | None = Field(default=None, ge=0)
+    reasoning_tokens: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def subset(self):
         if (self.cached_input_tokens or 0) + (self.cache_write_tokens or 0) > self.input_tokens:
             raise ValueError("Cached tokens exceed input")
+        if (self.reasoning_tokens or 0) > self.output_tokens:
+            raise ValueError("Reasoning exceeds output")
         return self
 
 

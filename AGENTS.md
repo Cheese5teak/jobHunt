@@ -13,3 +13,25 @@ Read PROJECT_SPEC.md, ROADMAP.md and STATUS.md before editing. This repository i
 - Keep API keys in local .env, never print secrets, and default to no paid calls in tests. Mock network calls. Use capped retries and explicit spending limits. Local UI binds to localhost by default.
 - Run tests and update STATUS.md with completed work, commands, results, risks and next step. Do not claim tests passed unless actually run.
 - In Phase 1, avoid discovery/network integrations and paid model calls. Do not implement later phases until the candidate approves the current milestone.
+
+## Development efficiency and MVP priority
+
+This is a personal job-search application, not an enterprise SaaS product.
+
+
+
+Conserve coding-agent usage and prioritize working user-facing features.
+
+- Reuse existing services, schemas, repositories and infrastructure.
+- Avoid speculative abstractions, unnecessary refactoring and new dependencies.
+- Inspect only files relevant to the current task.
+- Do not repeatedly analyze the entire repository.
+- Implement the smallest maintainable solution that satisfies the requirements.
+- Use targeted tests during development and one full regression run before delivery.
+- Do not create additional documentation files unless necessary.
+- Keep STATUS.md updates concise.
+- Keep implementation summaries under 300 words unless a material issue requires explanation.
+- Do not expand the task into unrelated improvements.
+- Defer nonessential features until the MVP is operational.
+- Preserve existing privacy, factual accuracy, budget enforcement and human approval controls.
+- Stop when acceptance criteria are met.

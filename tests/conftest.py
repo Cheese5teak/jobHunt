@@ -24,6 +24,9 @@ def offline(monkeypatch, tmp_path):
         monkeypatch.setattr(socket.socket, target, blocked)
     monkeypatch.setattr(socket, "getaddrinfo", blocked)
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.setattr("app.application_form.REGISTRY", tmp_path / "application-answers.json")
+    monkeypatch.setattr("app.cv.DIRECTORY", tmp_path / "cvs")
+    monkeypatch.setattr("app.documents.OUTPUT", tmp_path / "applications")
     for key in Settings.model_fields:
         monkeypatch.delenv(key.upper(), raising=False)
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path.as_posix()}/private/test.db")

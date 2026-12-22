@@ -1,0 +1,3 @@
+# Optional local application simulator. Keep the dashboard usable without these.
+playwright==1.66.1
+greenlet==3.5.6

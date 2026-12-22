@@ -14,6 +14,10 @@ class TransientFailure(AIError):
     pass
 
 
+class Deferred(AIError):
+    """Do not schedule another attempt in this run."""
+
+
 class RateLimit(TransientFailure):
     pass
 

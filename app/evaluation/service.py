@@ -20,6 +20,20 @@ def preference_input(profile, prefs):
                 current=profile.current_employer if prefs.search.exclude_current_employer else None)
 
 
+def decoder_task(job, profile, prefs, facts, fact_hash):
+    posting = {k: job[k] for k in ("title", "description", "locale", "location",
+                                    "work_arrangement", "employment_type")}
+    data = dict(posting=posting, facts=facts, provenance="reported_not_independently_verified",
+                languages={"fr-CA": prefs.languages.french_proficiency,
+                           "en-CA": prefs.languages.english_proficiency})
+    if len(serialize(data).encode()) > 32768 or len(job["title"]) > 480:
+        raise repository.EvaluationError("context_limit")
+    return Task(agent=decoder.AGENT, data=data, job_id=job.get("id"), job_hash=job["content_hash"],
+                schema_version=decoder.VERSION, candidate_fingerprint=fact_hash,
+                profile_version=profile.profile_version, fact_ids=tuple(f["id"] for f in facts),
+                locale=prefs.languages.default)
+
+
 def evaluate(engine, settings, job_id, *, dry_run=False, ai=None):
     job = repository.posting(engine, job_id)
     profile, prefs = load_candidate(settings)
@@ -48,17 +62,7 @@ def evaluate(engine, settings, job_id, *, dry_run=False, ai=None):
     if filters.excluded:
         return repository.save(engine, meta, filters, "excluded", "excluded")
 
-    posting = {k: job[k] for k in ("title", "description", "locale", "location",
-                                    "work_arrangement", "employment_type")}
-    data = dict(posting=posting, facts=facts, provenance="reported_not_independently_verified",
-                languages={"fr-CA": prefs.languages.french_proficiency,
-                           "en-CA": prefs.languages.english_proficiency})
-    if len(serialize(data).encode()) > 32768 or len(job["title"]) > 480:
-        raise repository.EvaluationError("context_limit")
-    task = Task(agent=decoder.AGENT, data=data, job_id=job_id, job_hash=job["content_hash"],
-                schema_version=decoder.VERSION, candidate_fingerprint=fact_hash,
-                profile_version=profile.profile_version, fact_ids=tuple(sources),
-                locale=prefs.languages.default)
+    task = decoder_task(job, profile, prefs, facts, fact_hash)
     result = ai.run(task, DecoderOutput)
     run = str(result.run_id)
     if result.status != Status.SUCCESS or result.reconciliation_required:

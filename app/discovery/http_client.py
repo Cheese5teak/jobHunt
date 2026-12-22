@@ -1,4 +1,4 @@
-"""One bounded GET transport per source run. No live transports enabled."""
+"""One bounded GET transport per source run. Live reads require an exact, locally authorized endpoint."""
 
 from email.utils import parsedate_to_datetime
 import json
@@ -13,9 +13,11 @@ from .reporting import now
 
 class Fetcher:
     def __init__(self, config: SourceConfig, transport=None, *,
-                 clock=time.monotonic, sleep=time.sleep, wall_clock=now):
-        if not isinstance(transport, http.MockTransport):
+                 clock=time.monotonic, sleep=time.sleep, wall_clock=now, approved_url=None):
+        if not isinstance(transport, http.MockTransport) and not (
+                isinstance(transport, http.HTTPTransport) and approved_url):
             raise SourceFailure("live_disabled")
+        self.approved_url = approved_url
         self.config = config
         self.transport = transport
         self.clock, self.sleep, self.wall_clock = clock, sleep, wall_clock
@@ -41,7 +43,7 @@ class Fetcher:
             delay = max(delay, seconds)
         return delay
 
-    def read_json(self, response):
+    def read_body(self, response):
         if response.headers.get("content-encoding", "identity").lower() != "identity":
             raise SourceFailure("unexpected_encoding")
         data = bytearray()
@@ -51,13 +53,22 @@ class Fetcher:
             if len(data) + len(chunk) > self.config.max_bytes:
                 raise SourceFailure("response_limit")
             data.extend(chunk)
+        if self.approved_url and any(word in data.lower() for word in
+                                     (b"captcha", b"access denied", b"verify you are human", b"unusual traffic")):
+            raise SourceFailure("blocked")
+        return bytes(data)
+
+    def read_json(self, response):
+        data = self.read_body(response)
         try:
             return json.loads(data.decode("utf-8"))
         except (ValueError, RecursionError):
             raise SourceFailure("malformed_page") from None
 
-    def get_json(self, url: str):
+    def get_json(self, url: str, *, page=False):
         cfg = self.config
+        if self.approved_url and url != self.approved_url:
+            raise SourceFailure("unapproved_url")
         try:
             canonicalize(url)
             target = http.URL(url)
@@ -84,7 +95,11 @@ class Fetcher:
                     self.remaining()
                     status = response.status_code
                     if status == 200:
-                        return self.read_json(response)
+                        return self.read_body(response) if page else self.read_json(response)
+                    if self.approved_url and status in {500, 502, 503, 504}:
+                        self.read_body(response)
+                    if self.approved_url and status == 429:
+                        raise SourceFailure("blocked")
                     if status not in {429, 500, 502, 503, 504}:
                         raise SourceFailure(f"http_{status}")
                     retry_after = response.headers.get("retry-after")

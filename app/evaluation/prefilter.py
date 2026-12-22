@@ -12,7 +12,7 @@ ELIGIBILITY = re.compile(
     r"|habilitation|cote de sécurité|permis de travail|droit de travailler|autorisé.{0,8}travailler"
     r"|citoyenneté|résiden|inscription|ordre des ingénieurs|\boiq\b|âge|ans ou plus", re.I)
 RESTRICTION = re.compile(
-    r"\bonly\b|must (?:live|reside|be based)|exclud(?:es|ing)|not (?:in|available)"
+    r"\bonly\b(?!\s+(?:one|two|\d+)\s+of\b)|must (?:live|reside|be based)|exclud(?:es|ing)|not (?:in|available)"
     r"|uniquement|seulement|doit (?:habiter|résider)|sauf|à l.exclusion", re.I)
 
 

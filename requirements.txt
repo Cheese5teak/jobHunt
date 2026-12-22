@@ -8,3 +8,5 @@ pydantic-settings>=2.4,<3
 # Discovery transport and in-process Starlette TestClient
 httpx2>=2,<3
 pytest>=8,<10
+# Responses adapter (execution remains gated)
+openai==3.74.1

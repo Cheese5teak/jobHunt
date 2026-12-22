@@ -19,6 +19,7 @@ def test_migration_and_constraints(job):
             assert set(sa.inspect(conn).get_table_names()) == {
                 "companies", "jobs", "evaluations", "applications", "application_events",
                 "alembic_version", "agent_runs", "job_keys", "job_observations",
+                "alert_messages", "alert_leads", "alert_sync",
             }
             conn.exec_driver_sql("INSERT INTO companies(name) VALUES ('Sample')")
             insert = sa.text(f"INSERT INTO jobs ({','.join(job)}) VALUES (:{',:'.join(job)})")

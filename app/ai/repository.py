@@ -9,6 +9,10 @@ from .errors import LedgerError
 from .schemas import Status, Usage
 
 
+BENCHMARK_CAP = 2_000_000
+SMOKE_CAP = 400_000
+
+
 class Ledger:
     def __init__(self, engine: Engine):
         self.engine = engine
@@ -27,10 +31,31 @@ class Ledger:
                         SELECT coalesce(sum(CASE WHEN state='settled' THEN accounted_micro_cad
                                                  ELSE estimate_micro_cad END),0)
                         FROM agent_runs
-                        WHERE month_utc=:month AND state IN ('reserved','held','settled')
-                    """), {"month": month})
+                        WHERE month_utc=:month AND (provider='openai')=:paid
+                          AND state IN ('reserved','held','settled')
+                    """), {"month": month, "paid": metadata["provider"] == "openai"})
                     if estimate <= 0 or used < 0:
                         raise LedgerError("invalid_budget")
+                    if metadata["provider"] == "openai" and metadata["schema_version"] == "benchmark.smoke.v1":
+                        # All stages share one allowance across invocations and UTC months.
+                        total, smoke, attempts, blocked = conn.execute(text("""
+                            WITH costs AS (
+                                SELECT schema_version, state, fingerprint,
+                                       CASE WHEN state='settled' THEN accounted_micro_cad
+                                            ELSE estimate_micro_cad END AS cost
+                                FROM agent_runs WHERE provider='openai'
+                                  AND schema_version LIKE 'benchmark.%'
+                                  AND state IN ('reserved','held','settled')
+                            )
+                            SELECT coalesce(sum(cost),0),
+                                   coalesce(sum(cost) FILTER (WHERE schema_version='benchmark.smoke.v1'),0),
+                                   count(*) FILTER (WHERE schema_version='benchmark.smoke.v1'),
+                                   count(*) FILTER (WHERE state!='settled' OR fingerprint=:key)
+                            FROM costs
+                        """), {"key": metadata["fingerprint"]}).one()
+                        if (blocked or attempts >= 3 or total + estimate > BENCHMARK_CAP
+                                or smoke + estimate > SMOKE_CAP):
+                            terminal = Status.BUDGET
                     if used + estimate > cap:
                         terminal = Status.BUDGET
                 hit = terminal == Status.SUCCESS

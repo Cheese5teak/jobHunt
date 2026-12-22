@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JobHunt</title>
+<link rel="stylesheet" href="/assets/dashboard.css">
+<script defer src="/assets/dashboard.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 40 40" width="38" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#116d60"/><path d="M9 20 16 27 31 12M21 12H31V22" stroke="white" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>JobHunt</div>
+  <div class="spacer"></div><span id="local" class="local"></span><button id="language"></button>
+</div></header>
+<main class="wrap">
+  <div class="bar heading"><h1 id="heading"></h1><button class="primary" id="add"></button></div>
+  <div id="stats"></div>
+  <label class="auto"><input type="checkbox" id="autoPrepare" checked> <span id="autoLabel"></span></label>
+  <details id="discovery">
+    <summary id="discoveryTitle">Découverte</summary>
+    <div id="discoveryBody"></div>
+  </details>
+  <details id="preparation">
+    <summary id="queueTitle">Préparation</summary>
+    <div id="queueBody"></div>
+  </details>
+  <div id="workspace">
+    <aside>
+      <div id="searchbar">
+        <input id="search" type="search">
+        <div class="bar"><select id="status"></select><select id="locale"></select></div>
+      </div>
+      <div class="bar listhead"><strong id="listTitle"></strong><span id="count"></span></div>
+      <div id="list"></div>
+    </aside>
+    <article id="details"></article>
+  </div>
+</main>
+<dialog id="import"><form id="posting">
+  <div class="bar"><h2 id="formTitle"></h2><button type="button" id="close" aria-label="Fermer / Close">×</button></div>
+  <div id="fields"></div>
+  <p id="problem" role="alert"></p><button class="primary" id="saveJob"></button>
+</form></dialog>
+<div role="status" id="message" hidden></div>
+<script defer src="/assets/discovery.js"></script>
+<script defer src="/assets/preparation.js"></script>
+<dialog id="assistant"></dialog>
+<script defer src="/assets/assistance.js"></script>
+</body></html>

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal, TypeVar
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -23,7 +23,12 @@ class Settings(BaseSettings):
     candidate_preferences_path: Path = Path("candidate/preferences.json")
     discovery_max_bytes: int = Field(default=5_242_880, gt=0, le=100_000_000)
     discovery_max_records: int = Field(default=500, gt=0, le=10_000)
+    gmail_enabled: bool = False
+    gmail_label_ids: str = ""
+    gmail_query: str = Field(default="newer_than:30d", min_length=1, max_length=1024, repr=False)
     enable_paid_ai: bool = False
+    enable_openai_smoke: bool = False
+    openai_api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
     monthly_budget_cad: int = Field(default=50, ge=0)
     monthly_hard_limit_cad: int = Field(default=100, ge=0, le=100)
 

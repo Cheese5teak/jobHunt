@@ -1,4 +1,76 @@
-# Status — Phase 3B mock Posting Decoder ready for review
+# Status — MVP Batch 3A ready for candidate review
+
+## Gmail 204 fix · 2026-12-22
+
+- Retry message-list HTTP 204 once with an expanded field selection. Repeated first-page 204 shows unconfirmed counts and preserves the checkpoint. Profile, message and pagination failures remain errors. Restart and retry Preview counts. No live mailbox access.
+- `& $python -m pytest -q tests/discovery/test_alerts.py --tb=short` passed 30. `& $python -m pytest -q --tb=short` passed 265. Discovery JavaScript syntax check passed.
+
+## Discovery yield and local practice · 2026-12-22
+
+- Added bilingual Gmail ID-only previews, temporary filters, sync diagnostics and incomplete excerpt handling. Real mailbox yield is still unknown. Run **Discovery → Filters and diagnostics → Preview counts** before syncing. The expanded subject filter starts a fresh checkpoint with processed-ID deduplication.
+- Added queue-based offline Edge practice with confirmed private answers, optional PDF attachment, reviewed letters, interruption recovery and separate manual submission tracking. See [setup and walkthrough](README.md#batch-3a--discovery-diagnostics-and-local-application-practice). Install with `& $python -m pip install -r requirements-browser.lock`. No new migration, `& $python -m alembic heads` returned 0006.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/discovery/test_alerts.py tests/evaluation/test_assistance.py tests/evaluation/test_preparation.py --tb=short` passed 46. Full `& $python -m pytest -q --tb=short` passed 260 in 135.48s including headless Edge. Node syntax checks and pip check passed.
+- Await candidate review. No live Gmail or employer access, paid AI, outbound messages, submissions or scheduling. The OpenAI reservation remains untouched.
+
+## Preparation queue · 2026-12-22
+
+- Added [mock batch preparation](README.md#batch-2--preparation-queue), priority and evidence checks, private FR/EN PDF registration, bilingual review controls and resumable application results. Migration 0006 adds one nullable JSON column. Stop the server, back up SQLite, run `& $python -m alembic upgrade head`, then restart. Development data and the OpenAI reservation were untouched.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/evaluation/test_preparation.py tests/evaluation/test_dashboard.py tests/evaluation/test_documents.py tests/test_database.py --tb=short` passed 25 tests. `& $python -m pytest -q --tb=short` passed 242 in 51.30 seconds. Node syntax checks passed. No live Gmail or AI calls, browser automation, email or submission.
+- Read-only local counts before migration showed zero processed messages, leads and Gmail postings, with no error in the last report. Real alert quality remains unknown. Review the Gmail filters, register PDFs and verify relevant facts. Next proposed batch after approval — validate discovery yield with redacted samples and refine review.
+
+## Historical milestone records
+
+## Gmail and alert discovery · 2026-12-21
+
+- Added optional read-only desktop OAuth, filtered incremental Gmail sync, LinkedIn/Indeed/Glassdoor alert parsing and bilingual Discovery controls. Incomplete leads stay separate until manual completion or permitted JSON or JSON-LD enrichment. Complete listings use normal discovery. No automatic evaluation, email, submission, live AI or Batch 2 work. Existing OpenAI hold untouched.
+- [Setup and usage](README.md#batch-1--optional-gmail-alert-discovery) require upgrading to additive revision 0005 and restarting the server. Only temporary databases were migrated. Gmail defaults off. Configure an ignored desktop client, labels/query and local consent. Enrichment needs exact authorized endpoint mappings. No live account or employer access tested. Template variations may need manual completion.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/discovery/test_alerts.py tests/discovery/test_http.py tests/evaluation/test_dashboard.py --tb=short` passed 37 tests including 100 synthetic postings. Updated the exact schema expectation for three new tables. The migration test passed and `& $python -m pytest -q --tb=short` passed all 228 in 71.84 seconds. Edge verified FR/EN lead review and manual completion offline.
+
+## Local dashboard · 2026-12-20
+
+- Added the [FR/EN dashboard](README.md#browser-dashboard) at `/` with manual import, search, filters, details, mock evaluation, text draft editing and downloads, statistics and manual tracking. Existing revision 0004 tables store next actions, dates, version-specific approval and event history. No migrations or dependencies added.
+- Live AI and discovery remain disabled. No paid calls or changes to the outstanding reservation. No automatic submissions.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/evaluation/test_dashboard.py tests/test_foundation.py --tb=short` passed 28 tests. `& $python -m pytest -q --tb=short` passed all 214 in 38.52 seconds. Node syntax check passed. Edge verified import, evaluation, generation, editing, language switching, search and tracking with a temporary synthetic database on port 18671.
+- Restart the existing server with Ctrl+C and `& $python -m app.main` before opening http://127.0.0.1:8000/. Automatic approval review blocked replacing the old process. Its health check passes but it still returns 404 at the root. API docs remain disabled.
+
+## Phase 3C · 2026-12-20
+
+The candidate reported a failed OpenAI smoke test and unavailable credits. **Defer live AI, preserve the outstanding reservation and do not retry.** No live requests, discovery, submissions, dependencies or migrations in this phase.
+
+- [Application CLI](README.md#phase-3c--local-simulated-application-drafts) uses the existing mock evaluation, AIService and MockProvider. Run `& $python -m app.documents generate --job-id 1` or `& $python -m app.documents show --job-id 1` with an imported ID. Editable UTF-8 résumé and two letters, fact references and review flags stay under ignored `output/applications/`. Unchanged inputs preserve edits. Human review is always required.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/evaluation/test_documents.py --tb=short` passed 7 tests including synthetic hold preservation. `& $python -m pytest -q --tb=short` passed 211 in 27.83 seconds.
+- Next, review the simulated drafts. Résumé statements retain source language. Verify claims, eligibility flags and edited word counts manually.
+
+## MVP smoke preparation · 2026-12-20
+
+The candidate accepted the 198-test offline adapter at revision 0004. No paid call was made. Lever and general paid AI remain disabled.
+
+- Prepared three pinned Luna requests for bilingual, injection and geo. The existing ledger enforces one attempt each, outstanding holds, CAD 0.40 smoke and CAD 2 combined across months within the monthly cap. The full-context reservation of CAD 0.383115 required increasing the proposed smoke share from CAD 0.25.
+- [Rates and privacy](docs/phase-3a-openai-v1.md) checked 2026-12-20. CAD 1.4426 per USD dated 2026-12-18. Refresh after 2026-12-25 UTC. Account access and actual billing remain unverified.
+- With `$python = ".\.venv\Scripts\python.exe"`, `& $python -m pytest -q tests/evaluation/test_benchmark.py tests/ai/test_openai.py --tb=short` passed 45 tests. `& $python -m pytest -q --tb=short` passed all 204 in 36.63 seconds. Alembic current remains 0004 (head). Smoke dry-run confirmed three IDs and zero spend.
+- Superseded by the reported smoke failure and billing hold above.
+
+## Phase 3B-live · 2026-12-20
+
+The candidate approved Phase 3B after verification of 159 passing tests and revision 0004. Approval covers offline adapter preparation, Responses with strict JSON Schema, disabled storage, no tools, zero SDK retries and the dependency changes below. The offline adapter was subsequently accepted. No paid execution, real benchmark, live discovery or Phase 3C work occurred.
+
+- Added the OpenAI adapter behind the central AI service. Each attempt requires a reservation. The existing ledger separates simulated and production spending. Mock HTTP tests cover the Posting Decoder, refusal, incomplete and invalid output, deadlines, rate limits, model identity, usage, reconciliation and redaction.
+- Pinned openai 3.74.1, jiter 0.21.0 and sniffio 1.3.1. All were already installed. No clean installation was tested.
+- Added an isolated benchmark CLI with dry-run plans and explicit mock execution. Extended the fixture set to 15 with expected evidence and fact references. Revised the simulated decoder and narrowed a geographic rule that incorrectly flagged language alternatives. Tests use synthetic facts and disposable databases.
+- [Decision record](docs/phase-3a-openai-v1.md) and [PowerShell plans](README.md#phase-3b-live--synthetic-benchmark-preparation) describe the model comparison and stage gates.
+
+### Offline verification
+
+From the repository root with `$python = ".\.venv\Scripts\python.exe"` in PowerShell
+
+- `& $python -m pytest -q` passed all 198 tests in 34.47 seconds.
+- `& $python -m alembic current` and `& $python -m alembic heads` both reported `0004 (head)`. No new migration.
+- `& $python -m pip check` found no broken requirements. `& $python -m pip install --disable-pip-version-check --no-index --dry-run -r requirements.lock` exited 0.
+- `& $python -m app.evaluation.benchmark --provider openai --model gpt-6-luna --stage smoke --dry-run` selected bilingual, injection and geo. Spend was CAD 0.
+
+### Pending decisions
+
+Review the offline implementation first. No production model qualifies yet. Account access, exact wire behavior, token bounds, privacy, dated pricing and CAD conversion remain unverified or unapproved. Before enabling any paid stage, enforce its cumulative allowance against a persistent shared ledger and restrict inputs to approved synthetic fixtures. The proposed CAD 2 total within the CAD 50 monthly ceiling requires fresh approval for each stage. Semantic review and zero critical failures are required. Keep paid AI and Lever disabled.
 
 ## Phase 3B · 2026-12-20
 
@@ -23,7 +95,7 @@ The candidate approved Phase 3A and the Phase 3B implementation brief. This mile
 
 Simulation scores must stay outside real-world recommendations and analytics. The mock uses a small bilingual vocabulary and line-based signals. Fact IDs and literal excerpts prove provenance only. They cannot guarantee semantics, coverage, skill depth, eligibility, geography or employer intent. Missing dates and unconfirmed qualifications require human review. A more complete benchmark proposal and [12 synthetic fixtures](tests/evaluation/fixtures/benchmark.json) cover bilingual evidence, unsupported claims, restrictions and instruction injection. No live benchmark was run.
 
-Request candidate review of Phase 3B before any Phase 3C work. Production client, SDK, model, price, currency conversion, paid tests and live Lever access remain separately unapproved.
+The candidate subsequently approved this milestone and offline adapter preparation. See the current review gate above.
 
 ## Approved Phase 3A offline AI infrastructure
 

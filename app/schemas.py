@@ -34,6 +34,7 @@ class Profile(Record):
     profile_version: Text
     current_employer: Text | None = None
     verification_status: Text
+    verified_fact_ids: list[Text] = Field(default_factory=list)
     sources: dict[Text, Text] = Field(min_length=1)
     links: dict[Text, HttpUrl]
     facts: list[Fact] = Field(min_length=1)
@@ -44,6 +45,8 @@ class Profile(Record):
     def unique_facts(self):
         if len({fact.id for fact in self.facts}) != len(self.facts):
             raise ValueError("Duplicate fact ID")
+        if not set(self.verified_fact_ids) <= {fact.id for fact in self.facts}:
+            raise ValueError("Unknown verified fact ID")
         return self
 
 
@@ -97,6 +100,11 @@ class Search(Record):
     weekly_application_target: int = Field(gt=0)
     exclude_current_employer: bool
     preferred_experience_years: Experience
+    role_terms: list[Text] = Field(default_factory=lambda: [
+        "developer", "développeur", "développeuse", "programmeur", "programmer", "logiciel",
+        "software", "full stack", "fullstack", "backend", "back end", "frontend", "front end",
+        "erp", "enterprise applications", "applications d’entreprise", ".net", "integration", "intégration",
+    ])
 
 
 class Budget(Record):

@@ -17,7 +17,7 @@ from app.evaluation.prefilter import ELIGIBILITY
 from app.evaluation.schemas import Assessment, DecoderOutput, Requirement
 
 AGENT = "posting_decoder"
-VERSION = "decoder-1"
+VERSION = "decoder-2"
 REQUIRED = re.compile(r"\brequired\b|must have|mandatory|obligatoire|exig[ée]|requis", re.I)
 PREFERRED = re.compile(r"preferred|nice to have|atout|souhait", re.I)
 YEARS = re.compile(r"\d+\+?\s*(?:ans|years)", re.I)
@@ -58,13 +58,24 @@ def simulate(data):
             requirements.append(Requirement(id=f"r{len(requirements)+1}", kind="eligibility",
                 excerpt=line, match="unconfirmed", fact_ids=[], rationale="Human eligibility review"))
             continue
+        if re.search(r"\bnot required\b|\bnot mandatory\b|pas (?:obligatoire|requis)", line, re.I):
+            continue
         if YEARS.search(line):
             experience.append(line)
         if re.match(r"(responsibilities|responsabilités|duties|mandat)\s*:", line, re.I):
             duties.append(line)
         if GROWTH.search(line):
             growth = assessment(80, [line], reason="Explicit development signal to verify")
-        for skill in terms(line):
+        skills = list(terms(line))
+        if not skills and YEARS.search(line) and REQUIRED.search(line):
+            requirements.append(Requirement(
+                id=f"r{len(requirements)+1}", kind="required", excerpt=line,
+                match="unconfirmed", fact_ids=[], rationale="Verify duration separately"))
+        if len(skills) == 2 and re.search(r"\b(or|ou)\b", line, re.I):
+            # A choice is one requirement. Prefer the best evidenced route.
+            order = {"direct": 0, "transferable": 1, "unconfirmed": 2, "unmet": 3}
+            skills = [min(skills, key=lambda s: order[classify(s, facts)[0]])]
+        for skill in skills:
             original = re.search(re.escape(skill), " ".join(line.split()), re.I)
             if original:
                 keywords.append(original.group())
@@ -120,11 +131,11 @@ class DecoderMock(MockProvider):
                      usage={"input_tokens": 100, "output_tokens": 50})
 
 
-def mock_service(engine, settings, *, provider=None, model="decoder-mock-1"):
+def mock_service(engine, settings, *, provider=None, model="decoder-mock-1", agents=(AGENT,)):
     config = ModelConfig(provider="mock", model=model, max_input_tokens=65536,
                          max_output_tokens=16384)
     price = Price(provider="mock", model=model, currency="CAD", input_per_million=Decimal("1"),
                   output_per_million=Decimal("1"), verified_on=date(2025, 1, 1),
                   source=HttpUrl("https://synthetic.invalid/mock"))
-    return AIService(engine, settings, Configuration(models={AGENT: config}, prices=(price,)),
+    return AIService(engine, settings, Configuration(models={agent: config for agent in agents}, prices=(price,)),
                      provider or DecoderMock())

@@ -1,6 +1,6 @@
 # JobSearchAgent
 
-Phase 3B adds mock-only posting evaluation and deterministic scoring alongside offline SQLite job import. The discovery CLI runs without candidate files, API keys or a running server. FastAPI still validates private candidate files on startup. Live discovery, production AI and submissions are disabled.
+The local dashboard supports manual job import, mock evaluation, document editing and application tracking in Canadian French and English. The discovery CLI runs without candidate files, API keys or a running server. FastAPI still validates private candidate files on startup. Gmail alert import and employer enrichment are opt-in. Production AI, job-board scraping, email sending and submissions are disabled.
 
 ## Windows PowerShell setup
 
@@ -32,7 +32,135 @@ Restore your private `candidate/profile.json` and `candidate/preferences.json` f
 & $python -m app.main
 ```
 
-Expect revision `0004 (head)` after upgrading. Startup validates both candidate files without logging their contents. In another PowerShell window, run `Invoke-RestMethod http://127.0.0.1:8000/health`. The JSON response is `{"status":"ok"}`. This checks process liveness only. Use Ctrl+C to stop the server.
+Expect revision `0006 (head)` after upgrading. Startup validates both candidate files without logging their contents. In another PowerShell window, run `Invoke-RestMethod http://127.0.0.1:8000/health`. The JSON response is `{"status":"ok"}`. This checks process liveness only. Use Ctrl+C to stop the server.
+
+## Browser dashboard
+
+After starting the server, open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). If a previous server still returns 404 at the root, stop it with Ctrl+C and restart from the repository root. The API documentation routes, including `/docs`, remain disabled. Keep `ENABLE_OPENAI_SMOKE=false` and `ENABLE_PAID_AI=false`. No API key is needed.
+
+1. Select **Importer une offre** and paste the posting, employer, title and original HTTP(S) link. Optional salary fields are annual base pay in CAD. Use **EN** to switch languages. Search by title, company or location and filter by status or posting language. Statistics count all jobs, scored jobs, confirmed submissions and current interviews.
+2. Select a posting and use **Évaluer** to see simulated scores, evidence and review flags. **Générer les documents** creates or reuses the local package. Use **Documents** to select, preview, edit, save or download a UTF-8 text file. The editor counts the signature toward the 159-word limit. No DOCX export is included.
+3. In **Suivi**, record a next action and due date. Move a draft through **À réviser** and **Approuvée** after reviewing the exact version. Edits invalidate approval. Use the original posting link for any manual application. Only confirm **Envoyée** after submitting it yourself. The dashboard logs local status changes and sends nothing. Submitted packages are read-only in the dashboard.
+
+Use a trusted local machine. The loopback dashboard has no user login. Keep private data, SQLite and `output/applications/` together. Revision 0006 adds a nullable preparation result to each application. Back up `data/cvs/` along with the database and drafts. No billing, discovery or scheduling setup is required.
+
+## Batch 3A | Discovery diagnostics and local application practice
+
+### Check Gmail yield
+
+Open **Discovery → Filters and diagnostics → Preview counts** after Gmail setup. This read-only action uses the account profile and paginated [Gmail message IDs](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list). It fetches no bodies, shows only counts and leaves checkpoints unchanged. Large queries can take time (up to 100 pages of 500 IDs per stage). Keep a narrow date range.
+
+- A zero first count means no matches for the query and labels. Try `newer_than:30d` with **Ignore label IDs** to isolate a label issue. A label inside the query still applies. Blank fields default to `.env`. Page overrides also apply to **Discover jobs** until reloading. Save lasting changes in `.env` and restart.
+- Compare counts after sender and subject filtering. These safeguards stay enabled. The incremental count includes one day of overlap. **Already processed** counts IDs inside that window. Changed filters, including the expanded bilingual subject list in this version, start a separate checkpoint. Previously processed IDs remain deduplicated.
+- **Discover jobs** reads matching alerts. **Last scan** separates IDs encountered, previously seen messages, fetched messages, rejected headers, unsupported formats, parsing errors, extracted listings and incomplete listings. Counts can overlap. A single message can contain several jobs. Review errors and the batch limit before interpreting partial counts. Older reports gain diagnostics on the next sync.
+- Expand incomplete leads to check missing fields, excerpts and links. Unlabelled snippets, truncated descriptions and labelled descriptions shorter than 100 characters need manual completion or the existing authorized enrichment action. A non-board URL remains unverified. The assistant never follows it.
+
+### Try a local application
+
+Stop the previous server with Ctrl+C. From the repository root, with the base environment installed, run the following in PowerShell. No database changes are needed at revision 0006.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -r requirements-browser.lock
+& $python -m pip check
+& $python -m alembic current
+& $python -m app.main
+```
+
+The optional lock adds Playwright 1.66.1 and greenlet 3.5.6. Use installed Microsoft Edge on Windows. Only if Edge is absent, install it before startup with `& $python -m playwright install msedge`. This [browser installation](https://playwright.dev/python/docs/browsers) is system-wide and may replace an existing installation. No separate Chromium download is needed. Browser tests require Edge when Playwright is installed. Without Playwright the dashboard still works, practice reports blocked and browser tests skip.
+
+1. Open [JobHunt](http://127.0.0.1:8000/) and expand **File de préparation / Preparation queue**. Choose a job with FR + EN letters, or import a synthetic junior developer role in Montréal with a full description, an example.invalid HTTPS listing URL and a supported language. Process it and prepare deferred jobs if needed. Missing CVs leave attachment disabled.
+2. Select **Candidature assistée / Assisted application**. Check the destination, language and CV. Expand **Private answers**, enter only confirmed values, tick confirmation and save. Blank entries remove saved values. A verified profile name can supply the default. Keep sensitive declarations out of free text. The registry is local plaintext in Git-ignored `data/application-answers.json`. Use a trusted single-user machine and one server process.
+3. Review the simulated letter. Edit through **Review** first if needed. Select **Letter reviewed · Open Edge** and confirm. Inspect the prefilled controls and handle unknown questions and declarations manually. The [separate browser context](https://playwright.dev/python/docs/browser-contexts) uses an in-memory practice form, offline networking, disabled page scripts and no personal browser profile. The displayed practice URL works only in that session. There is no submit control.
+4. Choose **Finish practice and next** or **Skip and next**. Closing Edge early and refreshing allows reopening with saved answers. Unsaved browser edits are discarded. SQLite retains session status, field names and a version digest. A reviewed version cannot reopen until inputs change. Review never records a submission. Only use the existing manual tracking confirmation after an actual external submission.
+5. For a synthetic run without personal files or Gmail, run `& $python -m pytest -q tests/evaluation/test_assistance.py tests/discovery/test_alerts.py`. Tests use temporary storage and headless Edge.
+
+No live employer form has been authorized. Logins, MFA, CAPTCHAs, eligibility questions and submission stay manual. Never send simulated materials.
+
+## Batch 2 | Preparation queue
+
+Stop the old server, back up SQLite, then run the [migration and startup commands](#migrate-and-start). Open [the dashboard](http://127.0.0.1:8000/). Keep both paid switches off. No new dependencies or Gmail permissions are needed.
+
+1. Open **File de préparation / Preparation queue**. Register your French and English PDFs. JobHunt copies them to ignored `data/cvs/fr-CA.pdf` and `data/cvs/en-CA.pdf`. The app checks size (12 MiB maximum), PDF header, object markers and end marker. Verify the contents and language yourself. Replacing a registration replaces the local copy. The original source file stays untouched.
+2. With automatic mock preparation checked, import a job or use **Discover jobs**. Complete a partial lead in Discovery to pass it through validation and deduplication. The switch is stored in this browser and applies only to these dashboard actions. Direct API callers opt in with `?prepare=true`. No scheduling occurs. Jobs imported by CLI or with preparation off appear as pending.
+3. Process up to 100 pending jobs per click. Filters apply to each batch. Use the per-job action for one listing, **Prepare deferred jobs** for weaker matches, or **Retry failed** after correcting a failure. Restarting the server retains results. A run interrupted before saving leaves work pending. Changed inputs invalidate the preparation result. Unchanged evaluations and draft versions are reused.
+4. Open **Review** for editable mock letters. Both languages are generated. English postings open English first, with French as the fallback. An explicit CV language request can override PDF selection independently. Confirm ambiguous instructions yourself. The PDF download is the registered CV. The editable résumé is a separate simulated text draft. Only manual tracking records submission. **Never send a simulated draft.**
+
+### Targeting and evidence
+
+The existing score and preference checks drive prioritization. High and standard use the evaluation bands. Lower scores, seniority, role and location concerns can defer a job as a stretch. Optional `search.role_terms` in preferences replaces the default bilingual software-title keywords. Confirmed exclusions and explicit unmet requirements stop preparation. Unknown salary and ranges crossing the target remain eligible. Review any missing data. Eligibility or credential uncertainty requires input. Missing PDFs or unverified facts can leave letters available for editing while the queue asks for input.
+
+Use the optional `verified_fact_ids` list in your private profile to identify individual facts you have checked. Only use `verification_status` set to `verified` when all facts have been verified. Letter claims require a known source and verification. Other selected facts appear as separate review notes. For bilingual postings the mock mentions both languages only when both proficiency settings explicitly indicate a working level, such as B2, C1, C2 or fluent. Nothing verifies the truth of candidate statements automatically.
+
+### Verify offline
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pytest -q tests/evaluation/test_preparation.py
+& $python -m pytest -q
+```
+
+With the server running, inspect queue counts in another terminal without printing candidate records.
+
+```powershell
+(Invoke-RestMethod http://127.0.0.1:8000/api/preparation).items | Group-Object status | Select-Object Name,Count
+```
+
+## Batch 1 | Optional Gmail alert discovery
+
+Run the migration above first. Manual import works with Gmail disabled. Do not retry the outstanding OpenAI request.
+
+### Connect one account
+
+1. Follow Google's [Gmail quickstart](https://developers.google.com/workspace/gmail/api/quickstart/python) for project setup. Enable Gmail API, configure OAuth consent, add your own account as a test user if applicable, then create an OAuth **Desktop app** client. Skip the sample Python package installation. This project uses its locked HTTP client.
+2. Run `New-Item -ItemType Directory -Force data\gmail` from the repository root. Save the downloaded client JSON as `data\gmail\credentials.json`. Keep this directory private. It is Git-ignored. The refresh token is stored in plaintext in `token.json` there. Protect the directory with your OS account permissions. Access tokens stay in memory.
+3. Add the following settings to your local `.env`. A dedicated Gmail label is recommended. Change the example query to match your mailbox. You can also set `GMAIL_LABEL_IDS` to comma-separated [Gmail label IDs](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.labels/list). All specified labels must match.
+
+```dotenv
+GMAIL_ENABLED=true
+GMAIL_QUERY="label:JobAlerts newer_than:30d"
+GMAIL_LABEL_IDS=
+ENABLE_PAID_AI=false
+ENABLE_OPENAI_SMOKE=false
+```
+
+4. Stop the previous server with Ctrl+C. From PowerShell run
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m alembic upgrade head
+& $python -m app.discovery.gmail
+& $python -m app.main
+```
+
+Sign in to your own account in the browser during the second command. The [desktop flow](https://developers.google.com/identity/protocols/oauth2/native-app) uses PKCE, a random state and a temporary loopback callback. The sole [gmail.readonly scope](https://developers.google.com/workspace/gmail/api/auth/scopes) can read the entire mailbox. Labels and queries restrict what the app selects. Google does not limit this permission to one label. If consent expires or the dashboard reports `oauth_reconnect`, reconnect with the same command. To disconnect, disable Gmail in `.env`, restart, revoke access in your Google account and remove the local token. The app does not change messages or labels.
+
+### Discover and complete leads
+
+Open **Découverte · Alertes Gmail / Discovery · Gmail alerts** and select **Découvrir des offres / Discover jobs**. Authorization status reflects the local files. The sync verifies access. Only the button starts synchronization. The panel reports the last attempt, new leads, imported jobs, duplicates, pending leads and source errors. New lead counts include leads promoted immediately. Duplicates include repeated messages and listing links. Pending leads reflect the current queue.
+
+- Gmail [search](https://developers.google.com/workspace/gmail/api/guides/filtering) combines your query with sender-domain and subject filters. The app reads matching LinkedIn, Indeed and Glassdoor alerts, checks headers again and parses plain text or HTML locally. It stores extracted fields, source, first Gmail ID and discovery time, without archiving full messages or attachments. Treat links and claims as unverified. No link is followed automatically.
+- Each completed scan saves a checkpoint per mailbox and filter combination, with a 24-hour overlap. Processed IDs prevent repeat downloads. The default limit is 500 new messages per scan. If you see `batch_limit`, run again to continue. Failed scans retain the last successful checkpoint. Older, newly labelled messages may require a changed query for a fresh scan. Current templates are heuristic. Unrecognized alerts, nonstandard tracking links or subjects outside the filters may require manual import.
+- Expand a lead to inspect the original link and correct missing fields. Snippets remain separate. Only a supplied full description with title, company and safe HTTPS listing link qualifies for promotion through normal validation and deduplication. Use **Importer cette offre** to complete it manually. Complete dashboard imports follow the preparation switch. Nothing is submitted.
+
+### Optional employer enrichment
+
+No endpoints are authorized by default. Only configure an endpoint if you have verified permission, terms, retention rules and request limits for this use. In ignored `data/gmail/enrichment.json`, map an exact original or application URL to a separately approved endpoint. This inactive example uses reserved example domains.
+
+```json
+{
+  "https://careers.example.org/jobs/123": {
+    "allowed": false,
+    "permission": "Replace with a dated reference to the actual permission",
+    "host": "careers.example.org",
+    "endpoint": "https://careers.example.org/api/jobs/123",
+    "format": "json",
+    "interval": 5
+  }
+}
+```
+
+Set `allowed` to true only for the verified mapping. The enrichment button uses the saved lead URL as a lookup key. It sends a GET only to the configured HTTPS endpoint. Use `json` for one object with a string `description` and optional `title`, `company_name`, `location`, `language`, or `jsonld` for a single employer page with one top-level JobPosting object. Host intervals are in seconds, minimum one, shared in the running process. Two attempts maximum, 5-second connect and 15-second read timeouts, 40-second overall check and 2 MiB response limit. Redirects, blocked responses, CAPTCHA signals and restricted job boards stop enrichment. Complete the lead manually if access fails. No browser automation, employer login or provider key is used.
 
 ## Offline checks
 
@@ -100,11 +228,11 @@ Expect a simulated creation, one committed creation, one unchanged replay and on
 
 ### Live sources
 
-Lever is selected for permission review only. The HTTP layer only accepts mocked transports. Before enabling a provider, record official documentation and terms URLs, review date, endpoint, intended use, explicit permission, authentication, tenant limits, pagination, rate limits, attribution, storage and redistribution rules, access restrictions, proposed implementation and unanswered questions. Present the record for candidate approval. Obtain separate approval for any live smoke test.
+Lever is selected for permission review only. Only Gmail and explicitly configured employer enrichment can use live discovery transports. Before enabling a provider, record official documentation and terms URLs, review date, endpoint, intended use, explicit permission, authentication, tenant limits, pagination, rate limits, attribution, storage and redistribution rules, access restrictions, proposed implementation and unanswered questions. Present the record for candidate approval. Obtain separate approval for any live smoke test.
 
 ## Phase 3A offline AI infrastructure
 
-No paid or live model path exists. Keep `ENABLE_PAID_AI=false`. No API key or OpenAI SDK is required. The FastAPI startup checks are unchanged. Discovery accepts revisions 0002 through 0004. AI audit records require at least 0003. Evaluation persistence requires 0004. Run the upgrade in the setup section before using the service.
+Paid execution is disabled by default. Keep `ENABLE_PAID_AI=false`. Install the approved SDK from the lock. No API key is needed. The FastAPI startup checks are unchanged. Manual discovery accepts revisions 0002 through 0006. AI audit records require at least 0003. Evaluation persistence requires 0004. Run the upgrade in the setup section before using the service.
 
 ```powershell
 $python = ".\.venv\Scripts\python.exe"
@@ -189,4 +317,51 @@ The weighted sum divided by 100 yields a heuristic score. From 80 the band is hi
 
 Migration 0004 extends `evaluations` with nullable provenance fields and a unique identity for validated or excluded results. The identity hashes mock mode, job ID and content, selected facts and profile version, relevant preferences, filter results, prompt, model configuration, output contract, weights and rubric version. For compatibility the original `candidate_hash` is a combined context hash. Separate `fact_hash` and `preference_hash` preserve the components. Observation times do not affect identity. Failures retain a run link and no reusable key. A rubric change currently reruns the mock to keep a single validation path. Replaying unchanged input performs no new model call. There is no guarantee against simultaneous duplicate computation before the unique insert.
 
-[Benchmark fixtures](tests/evaluation/fixtures/benchmark.json) include 12 synthetic cases in French, English and both languages. Each includes expected interpretation, required posting evidence and unacceptable claims. For a separately approved production benchmark, run only these fixtures with synthetic facts. Compare requirement recall, evidence validity, false eligibility claims, bilingual consistency, deterministic score agreement, latency and usage cost. Review qualitative meaning rather than exact phrasing. Do not run a live benchmark without separate authorization.
+[Benchmark fixtures](tests/evaluation/fixtures/benchmark.json) include 15 synthetic cases in French, English and both languages. Each includes expected interpretation, required posting evidence and unacceptable claims. For a separately approved production benchmark, run only these fixtures with synthetic facts. Compare requirement recall, evidence validity, false eligibility claims, bilingual consistency, deterministic score agreement, latency and usage cost. Review qualitative meaning rather than exact phrasing. Do not run a live benchmark without separate authorization.
+
+## Phase 3B-live | Synthetic benchmark preparation
+
+Run from the repository root in PowerShell. Keep provider settings empty and paid AI disabled. The first command after setting the interpreter installs the locked dependencies. Skip it in an already provisioned environment.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -r requirements.lock
+& $python -m app.evaluation.benchmark --provider openai --model gpt-6-luna --stage smoke --fixture bilingual --fixture injection --fixture geo --dry-run
+```
+
+The smoke plan prints the fixture IDs and zero actual spend. Dry-run is the default. These optional plans preview the full set and an illustrative comparison subset. Choose comparison cases only after identifying specific weaknesses.
+
+```powershell
+& $python -m app.evaluation.benchmark --provider openai --model gpt-6-luna --stage full --dry-run
+& $python -m app.evaluation.benchmark --provider openai --model gpt-6.2-sol --stage comparison --fixture alternative --fixture long_fr --dry-run
+```
+
+To exercise the local simulation explicitly, use `& $python -m app.evaluation.benchmark --provider mock --stage smoke --run`. It reads the fixed synthetic fixtures, migrates a temporary SQLite database and prints JSON. Exit 0 indicates successful planning or passing automated checks, 1 indicates failed checks and 2 indicates a blocked run or invalid configuration. Mock token counts and CAD estimates are simulated. The report leaves human review pending and never recommends production use.
+
+**Deferred while billing is unresolved. Preserve the outstanding reservation and do not retry.** For future reference only, after reconciliation and fresh explicit approval, set `OPENAI_API_KEY` locally in ignored `.env`, confirm Standard USD pricing without regional premiums and use the existing migrated database at `data/jobsearch.sqlite3`. Keep `ENABLE_PAID_AI=false`. The temporary switch and explicit approval flag apply only to three pinned synthetic payloads. Rates expire after 2026-12-25 UTC. The proposed smoke limit is CAD 0.40 within CAD 2 total. The ledger reserves CAD 0.383115 before each request, settles reported usage and blocks repeats or outstanding holds.
+
+```powershell
+$env:ENABLE_OPENAI_SMOKE = "true"
+try {
+    & $python -m app.evaluation.benchmark --provider openai --model gpt-6-luna --stage smoke --run --approve-smoke
+} finally {
+    Remove-Item Env:ENABLE_OPENAI_SMOKE
+}
+```
+
+The [decision record](docs/phase-3a-openai-v1.md) covers the proposed CAD 2 combined limit, per-stage approvals, privacy, accounting prerequisites and human review. No live stage is approved.
+
+## Phase 3C | Local simulated application drafts
+
+Use an imported job ID with the configured candidate files and revision 0004 or later. From PowerShell
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python -m app.documents generate --job-id 1
+$package = & $python -m app.documents show --job-id 1 | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0) { Invoke-Item -LiteralPath $package.folder }
+```
+
+Generation reuses or refreshes the mock evaluation. Excluded, blocked or unvalidated jobs produce no new drafts. Each version in Git-ignored `output/applications/` contains editable UTF-8 exports `resume.txt`, `letter-fr-CA.txt` and `letter-en-CA.txt`. French is primary except for English-only postings. The résumé preserves selected candidate statements in their original language. Review the wording and translate where needed.
+
+`show` locates the last saved package without reevaluating. It flags files edited since generation. Run `generate` to check for changed inputs. Unchanged inputs preserve edits. New versions leave older files intact. Check the original job link, flags and fact IDs in `package.json`. Every version requires human review, including edits. Recheck claims and the 159-word letter body limit after editing. Nothing is sent.

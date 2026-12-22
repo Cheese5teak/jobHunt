@@ -5,7 +5,7 @@ from app.settings import Settings
 
 
 def migrate() -> None:
-    engine = create_db_engine(Settings())
+    engine = create_db_engine(context.config.attributes.get("settings") or Settings())
     try:
         with engine.connect() as connection:
             context.configure(connection=connection)

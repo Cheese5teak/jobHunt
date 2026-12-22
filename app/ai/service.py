@@ -1,4 +1,4 @@
-"""Single entry point for offline model execution. No application state transitions."""
+"""Single entry point for reserved model execution. No application state transitions."""
 
 from datetime import UTC, datetime
 import time
@@ -11,9 +11,10 @@ from app.settings import Settings
 from . import prompts
 from .budget import cad, operational_cap, upper_bound, utc
 from .cache import Cache, SENSITIVE, fingerprint, serialize
-from .errors import ConfigurationError, LedgerError, ProviderTimeout, RateLimit, Refusal, TransientFailure
+from .errors import ConfigurationError, Deferred, LedgerError, ProviderTimeout, RateLimit, Refusal, TransientFailure
 from .pricing import Configuration
 from .provider import Provider
+from .openai_provider import LONG_PRICE, SMOKE_PRICE_VERSION, OpenAIProvider, _RESERVED
 from .repository import Ledger
 from .schemas import Reply, Request, Result, Status, Task, Usage
 
@@ -50,6 +51,7 @@ class AIService:
                  provider: Provider, *, clock=now, monotonic=time.monotonic, sleep=time.sleep):
         self.ledger = Ledger(engine)
         self.cap = operational_cap(settings)
+        self.smoke_enabled = settings.enable_openai_smoke
         self.configuration = configuration
         self.provider = provider
         self.clock, self.monotonic, self.sleep = clock, monotonic, sleep
@@ -79,8 +81,9 @@ class AIService:
 
         stamp = utc(self.clock())
         try:
-            if (not config or self.provider.billable or config.provider != "mock"
-                    or self.provider.name != config.provider):
+            is_openai = type(self.provider) is OpenAIProvider
+            if (not config or self.provider.name != config.provider
+                    or (not is_openai and (self.provider.billable or config.provider != "mock"))):
                 raise ConfigurationError("disabled_provider")
             if not isinstance(schema, type) or not issubclass(schema, BaseModel):
                 raise ConfigurationError("invalid_schema")
@@ -91,7 +94,16 @@ class AIService:
                               prompt_hash=meta["prompt_hash"], output_schema=schema.model_json_schema(),
                               task_input=serialize(dict(data=task.data, locale=task.locale,
                                                         fact_ids=task.fact_ids)))
-            key = meta["fingerprint"] = fingerprint(task, request)
+            key = fingerprint(task, request)
+            if is_openai:
+                digest = self.provider.check(request, price, self.smoke_enabled)
+                if self.provider.billable:
+                    if task.job_id is not None:
+                        raise ConfigurationError("synthetic_only")
+                    meta["schema_version"] = "benchmark.smoke.v1"
+                    meta["pricing_version"] = SMOKE_PRICE_VERSION
+                    key = digest
+            meta["fingerprint"] = key
             cacheable = task.cacheable and not SENSITIVE.search(request.task_input)
             if bypass_cache:
                 self.cache.discard(key)
@@ -105,7 +117,8 @@ class AIService:
             self.ledger.start(meta, 0, stamp, terminal=Status.CONFIG)
             return result(Status.CONFIG)
 
-        estimate = upper_bound(config, price)
+        paid = self.provider.billable
+        estimate = upper_bound(config, LONG_PRICE if paid else price)
         for attempt in range(1, config.attempts + 1):
             if not self.ledger.start(meta, attempt, utc(self.clock()), estimate=estimate, cap=self.cap):
                 return result(Status.BUDGET)
@@ -114,10 +127,17 @@ class AIService:
             retry = False
             before = self.monotonic()
             try:
-                reply = Reply.model_validate(self.provider.generate(request.model_copy(deep=True)))
+                token = _RESERVED.set(request.request_id) if is_openai else None
+                try:
+                    reply = Reply.model_validate(self.provider.generate(request.model_copy(deep=True)))
+                finally:
+                    if token is not None:
+                        _RESERVED.reset(token)
                 status, output, usage, category = validate(reply, request, schema)
                 if self.monotonic() - before > config.timeout_seconds:
                     status, output, category = Status.TIMEOUT, None, "deadline"
+            except Deferred:
+                status, category = Status.TRANSIENT, "deferred"
             except Refusal:
                 status, category = Status.REFUSED, "refusal"
             except (ProviderTimeout, TimeoutError):
@@ -130,7 +150,8 @@ class AIService:
                 status, category = Status.UNKNOWN, "unrecognized_response"
 
             try:
-                cost = price.micro_cad(usage) if usage else None
+                rate = LONG_PRICE if paid and usage and usage.input_tokens > 272_000 else price
+                cost = rate.micro_cad(usage) if usage else None
             except ConfigurationError:
                 cost = output = None
                 status, category = Status.UNKNOWN, "unknown_cache_write_cost"

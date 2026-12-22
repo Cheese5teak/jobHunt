@@ -2,7 +2,13 @@
 
 Complete one phase, run tests, update STATUS.md and get approval before proceeding.
 
-## 1 — Foundation (current)
+## MVP batches
+
+- Batch 1 added optional read-only Gmail discovery, incomplete leads and permission-controlled enrichment.
+- Batch 2 connects complete imports to mock evaluation, PDF CV selection, bilingual drafting and the preparation queue. Resume pending jobs and retry isolated failures on demand. No new submission, messaging or scheduling capabilities.
+- **Batch 3A · candidate review** adds Gmail count previews, parsing diagnostics, excerpt handling and isolated application practice with confirmed answers. No live form integration. Verify real discovery yield in the dashboard and review the local workflow before further work.
+
+## 1 — Foundation
 - Inspect existing project and preserve user files; initialize if needed.
 - Create Python package app/, settings module, FastAPI GET /health (no secrets, JSON status).
 - Add SQLAlchemy SQLite setup and Alembic initial migration for jobs, companies, evaluations, applications/events; use local private data directory and enable foreign keys.
